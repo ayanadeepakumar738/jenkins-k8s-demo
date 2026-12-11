@@ -9,6 +9,7 @@ pipeline {
 
     stages {
 
+        // Stage 1: Build Docker Image
         stage('Build Docker Image') {
             steps {
                 bat '''
@@ -17,6 +18,7 @@ pipeline {
             }
         }
 
+        // Stage 2: Push Image to Docker Hub
         stage('Push to Docker Hub') {
             steps {
                 withCredentials([usernamePassword(
@@ -25,7 +27,8 @@ pipeline {
                     passwordVariable: 'DOCKER_TOKEN'
                 )]) {
                     bat '''
-                        echo %DOCKER_TOKEN% | docker login -u %DOCKER_USERNAME% --password-stdin
+                        powershell -NoProfile -NonInteractive -Command "$env:DOCKER_TOKEN | docker login -u $env:DOCKER_USERNAME --password-stdin"
+
                         if errorlevel 1 exit /b 1
 
                         docker push %DOCKER_USER%/%IMAGE_NAME%:%BUILD_NUMBER%
@@ -34,6 +37,7 @@ pipeline {
             }
         }
 
+        // Stage 3: Deploy to Kubernetes
         stage('Deploy to Kubernetes') {
             steps {
                 bat '''
@@ -47,6 +51,7 @@ pipeline {
         }
     }
 
+    // Always logout from Docker Hub
     post {
         always {
             bat 'docker logout >nul 2>&1 || exit /b 0'
