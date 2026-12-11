@@ -9,7 +9,7 @@ pipeline {
     stages {
         stage('Build Docker Image') {
             steps {
-                sh '''
+                bat '''
                     docker build -t $DOCKER_USER/$IMAGE_NAME:$BUILD_NUMBER .
                 '''
             }
@@ -22,7 +22,7 @@ pipeline {
                     usernameVariable: 'DOCKER_USERNAME',
                     passwordVariable: 'DOCKER_TOKEN'
                 )]) {
-                    sh '''
+                    bat '''
                         echo "$DOCKER_TOKEN" | docker login \
                           -u "$DOCKER_USERNAME" --password-stdin
 
@@ -34,7 +34,7 @@ pipeline {
 
         stage('Deploy to Kubernetes') {
             steps {
-                sh '''
+                bat '''
                     kubectl set image deployment/jenkins-demo \
                       nginx=$DOCKER_USER/$IMAGE_NAME:$BUILD_NUMBER
 
@@ -47,7 +47,7 @@ pipeline {
 
     post {
         always {
-            sh 'docker logout || true'
+            bat 'docker logout || true'
         }
     }
 }
