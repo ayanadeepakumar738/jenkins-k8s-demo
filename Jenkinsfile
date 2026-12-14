@@ -5,22 +5,25 @@ pipeline {
     environment {
         DOCKER_USER = 'ayana04'
         IMAGE_NAME = 'jenkins-k8s-demo'
+        KUBECONFIG = 'C:\\ProgramData\\Jenkins\\kube\\config'
     }
 
     stages {
 
-        // Stage 1: Build Docker Image
         stage('Build Docker Image') {
             steps {
+                echo 'Building Docker Image...'
+
                 bat '''
                     docker build -t %DOCKER_USER%/%IMAGE_NAME%:%BUILD_NUMBER% .
                 '''
             }
         }
 
-        // Stage 2: Push Image to Docker Hub
         stage('Push to Docker Hub') {
             steps {
+                echo 'Pushing Docker Image to Docker Hub...'
+
                 withCredentials([usernamePassword(
                     credentialsId: 'dockerhub-credentials',
                     usernameVariable: 'DOCKER_USERNAME',
@@ -37,25 +40,44 @@ pipeline {
             }
         }
 
-        // Stage 3: Deploy to Kubernetes
         stage('Deploy to Kubernetes') {
             steps {
+                echo 'Checking Kubernetes Connection...'
+
                 bat '''
+                    kubectl get nodes
+
+                    if errorlevel 1 exit /b 1
+
+                    echo Updating Kubernetes Deployment...
+
                     kubectl set image deployment/jenkins-demo nginx=%DOCKER_USER%/%IMAGE_NAME%:%BUILD_NUMBER%
 
                     if errorlevel 1 exit /b 1
 
+                    echo Checking Deployment Rollout...
+
                     kubectl rollout status deployment/jenkins-demo --timeout=180s
+
+                    if errorlevel 1 exit /b 1
                 '''
             }
         }
     }
 
-    // Always logout from Docker Hub
     post {
         always {
+            echo 'Pipeline Completed.'
+
             bat 'docker logout >nul 2>&1 || exit /b 0'
+        }
+
+        success {
+            echo 'SUCCESS: Docker image built, pushed and deployed!'
+        }
+
+        failure {
+            echo 'FAILED: Check Console Output for errors.'
         }
     }
 }
-
